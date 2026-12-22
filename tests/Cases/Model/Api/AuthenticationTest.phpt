@@ -19,7 +19,7 @@ require_once __DIR__ . '/../../../bootstrap.php';
 // Token in query must be a string
 Toolkit::test(function (): void {
 	$repository = Mockery::mock(UserRepository::class);
-	$repository->shouldReceive('findOneBy')->with(['apikey' => 'secret'])->andReturn(Mockery::mock(User::class));
+	$repository->shouldReceive('findOneBy')->with(['apikey' => 'secret'])->andReturn(new User('John', 'Doe', 'john@doe.com', 'john', 'hash'));
 
 	$em = Mockery::mock(EntityManagerDecorator::class);
 	$em->shouldReceive('getRepository')->andReturn($repository);
