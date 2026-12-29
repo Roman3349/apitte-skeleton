@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b53e2304de97d09c0da3dd182b2b8bd2",
+    "content-hash": "ae7f6489b63edc5c5fb34d71a1710569",
     "packages": [
         {
             "name": "contributte/apitte",
