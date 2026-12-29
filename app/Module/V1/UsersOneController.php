@@ -29,8 +29,16 @@ class UsersOneController extends BaseV1Controller
 	#[Apitte\RequestParameter(name: 'email', type: 'string', in: 'query', description: 'User e-mail')]
 	public function byEmail(ApiRequest $request): UserResDto
 	{
+		$email = $request->getParameter('email');
+
+		if (!is_string($email)) {
+			throw ClientErrorException::create()
+				->withMessage('Parameter "email" must be a string')
+				->withCode(IResponse::S400_BadRequest);
+		}
+
 		try {
-			return $this->usersFacade->findOneBy(['email' => $request->getParameter('email')]);
+			return $this->usersFacade->findOneBy(['email' => $email]);
 		} catch (EntityNotFoundException $e) {
 			throw ClientErrorException::create()
 				->withMessage('User not found')

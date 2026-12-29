@@ -9,6 +9,7 @@ use App\Domain\User\User;
 use App\Domain\User\UserRepository;
 use App\Model\Database\EntityManagerDecorator;
 use App\Module\V1\UsersController;
+use App\Module\V1\UsersOneController;
 use Contributte\Psr7\Psr7ServerRequestFactory;
 use Contributte\Tester\Toolkit;
 use Tester\Assert;
@@ -48,7 +49,7 @@ Toolkit::test(function (): void {
 Toolkit::test(function (): void {
 	$controller = Bootstrap::boot()->createContainer()->getByType(UsersController::class);
 
-	foreach ([['limit' => '0'], ['limit' => '101'], ['limit' => 'abc'], ['limit' => ['1']], ['offset' => '-5'], ['offset' => '1.5']] as $query) {
+	foreach ([['limit' => '0'], ['limit' => '101'], ['limit' => 'abc'], ['limit' => '1.5'], ['limit' => ['1']], ['offset' => '-5'], ['offset' => '1.5']] as $query) {
 		$request = matchRequest('/api/v1/users', $query);
 
 		Assert::exception(
@@ -80,4 +81,39 @@ Toolkit::test(function (): void {
 	}
 
 	Mockery::close();
+});
+
+// User is found by e-mail
+Toolkit::test(function (): void {
+	$user = new User('Felix', 'Felicis', 'felix@nette.org', 'felix', 'hash');
+	(function (): void {
+		$this->id = 1; // @phpstan-ignore-line
+	})->call($user);
+
+	$repository = Mockery::mock(UserRepository::class);
+	$repository->shouldReceive('findOneBy')->once()->with(['email' => 'felix@nette.org'], Mockery::any())->andReturn($user);
+
+	$em = Mockery::mock(EntityManagerDecorator::class);
+	$em->shouldReceive('getRepository')->with(User::class)->andReturn($repository);
+
+	$controller = new UsersOneController(new UsersFacade($em));
+	Assert::same('felix@nette.org', $controller->byEmail(matchRequest('/api/v1/users/email', ['email' => 'felix@nette.org']))->email);
+
+	Mockery::close();
+});
+
+// Missing e-mail or several e-mails are rejected
+Toolkit::test(function (): void {
+	$controller = Bootstrap::boot()->createContainer()->getByType(UsersOneController::class);
+
+	foreach ([[], ['email' => ['felix@nette.org', 'admin@admin.cz']]] as $query) {
+		$request = matchRequest('/api/v1/users/email', $query);
+
+		Assert::exception(
+			static fn () => $controller->byEmail($request),
+			ClientErrorException::class,
+			'Parameter "email" must be a string',
+			400
+		);
+	}
 });
