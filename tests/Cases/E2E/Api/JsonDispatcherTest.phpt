@@ -23,12 +23,15 @@ use Tester\Assert;
 
 require_once __DIR__ . '/../../../bootstrap.php';
 
-function dispatch(string $body, ?SerializerInterface $serializer = null): ApiResponse
+/**
+ * @param class-string $entity
+ */
+function dispatch(string $body, ?SerializerInterface $serializer = null, string $entity = CreateUserReqDto::class): ApiResponse
 {
 	$container = Bootstrap::boot()->createContainer();
 
 	$requestBody = new EndpointRequestBody();
-	$requestBody->setEntity(CreateUserReqDto::class);
+	$requestBody->setEntity($entity);
 
 	$endpoint = new Endpoint(new EndpointHandler('Handler', 'create'));
 	$endpoint->setRequestBody($requestBody);
@@ -80,11 +83,22 @@ Toolkit::test(function (): void {
 
 // Request body is validated
 Toolkit::test(function (): void {
-	$response = dispatch('{"email":"invalid","name":"","surname":"Felicis","username":"felix"}');
+	$response = dispatch('{"email":"invalid","name":"","surname":"","username":""}');
 
 	Assert::same(422, $response->getStatusCode());
 	Assert::contains('"email":["This value is not a valid email address."]', (string) $response->getBody());
 	Assert::contains('"name":["This value should not be blank."]', (string) $response->getBody());
+	Assert::contains('"surname":["This value should not be blank."]', (string) $response->getBody());
+	Assert::contains('"username":["This value should not be blank."]', (string) $response->getBody());
+});
+
+// Values which cannot be stored are rejected
+Toolkit::test(function (): void {
+	$response = dispatch(sprintf('{"email":"felix@nette.org","name":"%s","surname":"Felicis","username":"felix","password":""}', str_repeat('a', 256)));
+
+	Assert::same(422, $response->getStatusCode());
+	Assert::contains('"name":["This value is too long. It should have 255 characters or less."]', (string) $response->getBody());
+	Assert::contains('"password":["This value should not be blank."]', (string) $response->getBody());
 });
 
 // Missing property is validated
@@ -93,6 +107,30 @@ Toolkit::test(function (): void {
 
 	Assert::same(422, $response->getStatusCode());
 	Assert::contains('"email":["This value should not be blank."]', (string) $response->getBody());
+});
+
+// Unknown property is rejected
+Toolkit::test(function (): void {
+	$response = dispatch('{"email":"felix@nette.org","name":"Felix","surname":"Felicis","username":"felix","role":"admin"}');
+
+	Assert::same(422, $response->getStatusCode());
+	Assert::contains('Extra attributes are not allowed', (string) $response->getBody());
+});
+
+// Missing property required by constructor is client error
+Toolkit::test(function (): void {
+	$dto = new class ('CZ') {
+
+		public function __construct(public string $country)
+		{
+		}
+
+	};
+
+	$response = dispatch('{}', entity: $dto::class);
+
+	Assert::same(400, $response->getStatusCode());
+	Assert::contains('Invalid request body', (string) $response->getBody());
 });
 
 // Malformed request body is client error

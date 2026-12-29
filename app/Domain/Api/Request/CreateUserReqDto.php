@@ -9,17 +9,22 @@ final class CreateUserReqDto
 
 	#[Assert\NotBlank]
 	#[Assert\Email]
+	#[Assert\Length(max: 255)]
 	public string $email;
 
 	#[Assert\NotBlank]
+	#[Assert\Length(max: 255)]
 	public string $name;
 
 	#[Assert\NotBlank]
+	#[Assert\Length(max: 255)]
 	public string $surname;
 
 	#[Assert\NotBlank]
+	#[Assert\Length(max: 255)]
 	public string $username;
 
+	#[Assert\NotBlank(allowNull: true)]
 	public ?string $password = null;
 
 }
