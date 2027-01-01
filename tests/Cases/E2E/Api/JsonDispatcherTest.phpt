@@ -101,6 +101,17 @@ Toolkit::test(function (): void {
 	Assert::contains('"password":["This value should not be blank."]', (string) $response->getBody());
 });
 
+// Null bytes are rejected
+Toolkit::test(function (): void {
+	$response = dispatch('{"email":"felix@nette.org\u0000","name":"Fe\u0000lix","surname":"\u0000Felicis","username":"felix\u0000","password":"a\u0000"}');
+
+	Assert::same(422, $response->getStatusCode());
+
+	foreach (['email', 'name', 'surname', 'username', 'password'] as $property) {
+		Assert::contains(sprintf('"%s":["This value is not', $property), (string) $response->getBody());
+	}
+});
+
 // Missing property is validated
 Toolkit::test(function (): void {
 	$response = dispatch('{"name":"Felix","surname":"Felicis","username":"felix"}');
@@ -135,7 +146,7 @@ Toolkit::test(function (): void {
 
 // Malformed request body is client error
 Toolkit::test(function (): void {
-	foreach (['not json', '', '{"email":["array"],"name":"Felix","surname":"Felicis","username":"felix"}'] as $body) {
+	foreach (['not json', '', '123', '"x"', 'true', 'null', '[]', '[1]', '{"email":["array"],"name":"Felix","surname":"Felicis","username":"felix"}'] as $body) {
 		$response = dispatch($body);
 
 		Assert::same(400, $response->getStatusCode(), $body);

@@ -89,11 +89,19 @@ class JsonDispatcher extends ApitteJsonDispatcher
 			return $request;
 		}
 
+		$content = $request->getBody()->getContents();
+
+		// Serializer would treat a scalar or a list as an object with numeric keys
+		if (!is_object(json_decode($content))) {
+			throw ClientErrorException::create()
+				->withMessage('Invalid request body');
+		}
+
 		try {
 			// Create request DTO from incoming request, using serializer.
 			/** @var object $dto */
 			$dto = $this->serializer->deserialize(
-				$request->getBody()->getContents(),
+				$content,
 				$requestBody->getEntity(),
 				'json',
 				['allow_extra_attributes' => false]
