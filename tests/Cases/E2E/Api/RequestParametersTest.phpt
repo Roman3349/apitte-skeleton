@@ -117,3 +117,41 @@ Toolkit::test(function (): void {
 		);
 	}
 });
+
+// User is found by ID, limits of the range are allowed
+Toolkit::test(function (): void {
+	foreach (['1' => 1, '2147483647' => 2147483647] as $parameter => $id) {
+		$user = new User('Felix', 'Felicis', 'felix@nette.org', 'felix', 'hash');
+		(function () use ($id): void {
+			$this->id = $id; // @phpstan-ignore-line
+		})->call($user);
+
+		$repository = Mockery::mock(UserRepository::class);
+		$repository->shouldReceive('findOneBy')->once()->with(['id' => $id], Mockery::any())->andReturn($user);
+
+		$em = Mockery::mock(EntityManagerDecorator::class);
+		$em->shouldReceive('getRepository')->with(User::class)->andReturn($repository);
+
+		$controller = new UsersOneController(new UsersFacade($em));
+		Assert::same($id, $controller->byId(matchRequest('/api/v1/users/' . $parameter))->id);
+	}
+
+	Mockery::close();
+});
+
+// Invalid ID is rejected, ID out of range is not found, database is not queried
+Toolkit::test(function (): void {
+	$em = Mockery::mock(EntityManagerDecorator::class);
+	$em->shouldNotReceive('getRepository');
+	$controller = new UsersOneController(new UsersFacade($em));
+
+	$cases = ['1abc' => 400, 'abc' => 400, '1.5' => 400, '0' => 404, '-1' => 404, '2147483648' => 404, '99999999999999999999' => 404];
+
+	foreach ($cases as $id => $code) {
+		$request = matchRequest('/api/v1/users/' . $id);
+
+		Assert::exception(static fn () => $controller->byId($request), ClientErrorException::class, null, $code);
+	}
+
+	Mockery::close();
+});

@@ -10,11 +10,15 @@ use App\Domain\Api\Response\UserResDto;
 use App\Model\Exception\Runtime\Database\EntityNotFoundException;
 use App\Model\Utils\Caster;
 use Nette\Http\IResponse;
+use Nette\Utils\Validators;
 
 #[Apitte\Path('/users')]
 #[Apitte\Tag('Users')]
 class UsersOneController extends BaseV1Controller
 {
+
+	// Range of the integer column in PostgreSQL and MariaDB
+	private const int MAX_ID = 2147483647;
 
 	private UsersFacade $usersFacade;
 
@@ -52,8 +56,23 @@ class UsersOneController extends BaseV1Controller
 	#[Apitte\RequestParameter(name: 'id', type: 'int', in: 'path', description: 'User ID')]
 	public function byId(ApiRequest $request): UserResDto
 	{
+		$id = $request->getParameter('id');
+
+		if (!Validators::isNumericInt($id)) {
+			throw ClientErrorException::create()
+				->withMessage('Parameter "id" must be an integer')
+				->withCode(IResponse::S400_BadRequest);
+		}
+
+		// Such user cannot exist and the database would reject the value
+		if ($id < 1 || $id > self::MAX_ID) {
+			throw ClientErrorException::create()
+				->withMessage('User not found')
+				->withCode(IResponse::S404_NotFound);
+		}
+
 		try {
-			return $this->usersFacade->findOne(Caster::toInt($request->getParameter('id')));
+			return $this->usersFacade->findOne(Caster::toInt($id));
 		} catch (EntityNotFoundException $e) {
 			throw ClientErrorException::create()
 				->withMessage('User not found')
